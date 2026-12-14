@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,6 +122,54 @@ public class StreamingResolution implements Resolution {
    */
   public StreamingResolution(String contentType, String output) {
     this(contentType, new StringReader(output));
+  }
+
+  /** Returns true if every character of the string can be sent in an HTTP header as it is. */
+  private static boolean isIso88591(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      if (value.charAt(i) > 0xFF) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Returns the string with each character (or surrogate pair) that ISO-8859-1 does not have
+   * replaced by an underscore: the fallback filename for clients that do not read filename*.
+   */
+  private static String toIso88591(String value) {
+    if (isIso88591(value)) {
+      return value;
+    }
+    StringBuilder fallback = new StringBuilder(value.length());
+    for (int i = 0; i < value.length(); ) {
+      int codePoint = value.codePointAt(i);
+      fallback.append(codePoint > 0xFF ? "_" : String.valueOf((char) codePoint));
+      i += Character.charCount(codePoint);
+    }
+    return fallback.toString();
+  }
+
+  /**
+   * Encodes a parameter value as RFC 5987 defines for the extended notation (for example
+   * filename*): the UTF-8 bytes, percent-encoded except for the characters the RFC allows as they
+   * are.
+   */
+  private static String rfc5987Encode(String value) {
+    StringBuilder encoded = new StringBuilder();
+    for (byte b : value.getBytes(StandardCharsets.UTF_8)) {
+      char c = (char) (b & 0xFF);
+      if ((c >= 'a' && c <= 'z')
+          || (c >= 'A' && c <= 'Z')
+          || (c >= '0' && c <= '9')
+          || "!#$&+-.^_`|~".indexOf(c) >= 0) {
+        encoded.append(c);
+      } else {
+        encoded.append('%').append(String.format("%02X", b & 0xFF));
+      }
+    }
+    return encoded.toString();
   }
 
   /**
@@ -288,12 +337,17 @@ public class StreamingResolution implements Resolution {
 
     // For Content-Disposition spec, see http://www.ietf.org/rfc/rfc2183.txt
     if (attachment || filename != null) {
-      // Value of filename should be RFC 2047 encoded here (see RFC 2616) but few browsers
-      // support that, so just escape the quote for now
+      // A header can only carry ISO-8859-1. A filename with any other character is also sent in the
+      // filename* parameter of RFC 6266, UTF-8 and percent-encoded, which browsers prefer when they
+      // see both. Without it the container drops the character or the whole header, so the browser
+      // gets no filename and, for an attachment, may show the content instead of saving it.
       StringBuilder header = new StringBuilder(attachment ? "attachment" : "inline");
       if (filename != null) {
-        String escaped = this.filename.replace("\"", "\\\"");
+        String escaped = toIso88591(this.filename).replace("\"", "\\\"");
         header.append(";filename=\"").append(escaped).append("\"");
+        if (!isIso88591(this.filename)) {
+          header.append(";filename*=UTF-8''").append(rfc5987Encode(this.filename));
+        }
       }
       if (lastModified >= 0) {
         SimpleDateFormat format = new SimpleDateFormat(RFC_822_DATE_FORMAT);
