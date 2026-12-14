@@ -64,7 +64,10 @@ public class MultiBugActionBean extends BugzookyActionBean {
     BugManager bm = new BugManager();
 
     for (Bug bug : bugs) {
-      bm.saveOrUpdate(bug);
+      // A row left blank above a filled one is bound as a null entry in the list: skip it
+      if (bug != null) {
+        bm.saveOrUpdate(bug);
+      }
     }
 
     return new RedirectResolution(BugListActionBean.class);
