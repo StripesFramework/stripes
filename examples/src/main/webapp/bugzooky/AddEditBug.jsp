@@ -64,12 +64,12 @@
 				<tr>
 					<th>Attachments:</th>
 					<td><c:forEach items="${actionBean.bug.attachments}" var="attachment" varStatus="loop">
-                            ${attachment.name} (${attachment.size} bytes) -
+                            ${fn:escapeXml(attachment.name)} (${attachment.size} bytes) -
                             <stripes:link
 							beanclass="net.sourceforge.stripes.examples.bugzooky.DownloadAttachmentActionBean">
 							<stripes:param name="bug" value="${actionBean.bug}" />
 							<stripes:param name="attachmentIndex" value="${loop.index}" />
-							<em>${attachment.preview}...</em>
+							<em>${fn:escapeXml(attachment.preview)}...</em>
 						</stripes:link>
 						<br />
 					</c:forEach>
