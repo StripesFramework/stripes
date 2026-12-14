@@ -52,16 +52,16 @@ public class PersonFormatter implements Formatter<Person> {
         char spec = matcher.group().charAt(1);
         switch (spec) {
           case 'E':
-            matcher.appendReplacement(buf, checkNull(person.getEmail()));
+            matcher.appendReplacement(buf, replacement(person.getEmail()));
             break;
           case 'F':
-            matcher.appendReplacement(buf, checkNull(person.getFirstName()));
+            matcher.appendReplacement(buf, replacement(person.getFirstName()));
             break;
           case 'L':
-            matcher.appendReplacement(buf, checkNull(person.getLastName()));
+            matcher.appendReplacement(buf, replacement(person.getLastName()));
             break;
           case 'U':
-            matcher.appendReplacement(buf, checkNull(person.getUsername()));
+            matcher.appendReplacement(buf, replacement(person.getUsername()));
             break;
           default:
             buf.append(matcher.group());
@@ -77,6 +77,15 @@ public class PersonFormatter implements Formatter<Person> {
 
   protected String checkNull(String s) {
     return s == null ? "" : s;
+  }
+
+  /**
+   * Returns the string as a literal replacement for {@link Matcher#appendReplacement}, which would
+   * otherwise read a dollar sign or a backslash in a person's name as a group reference or an
+   * escape.
+   */
+  private String replacement(String s) {
+    return Matcher.quoteReplacement(checkNull(s));
   }
 
   /**
